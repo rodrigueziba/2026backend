@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ENUMS
+// Definimos roles y estados para mantener el control estricto de los datos
+enum Rol {
+  ADMIN
+  PRESTADOR
+  CONTRATANTE
+}
+
+enum Estado {
+  PENDIENTE
+  APROBADO
+  RECHAZADO
+}
+
+// MODELOS
+
+model Usuario {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  rol       Rol      @default(PRESTADOR)
+  createdAt DateTime @default(now())
+  
+  // Relaciones
+  prestador   Prestador?
+  contratante Contratante?
+  
+  // Un usuario (sea admin o prestador) puede subir locaciones [cite: 149]
+  locacionesCreadas Locacion[]
+}
+
+model Prestador {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int      @unique
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id])
+  
+  nombre    String
+  apellido  String
+  ciudad    String
+  telefono  String? // Agregado según 
+  
+  // Relación: Un prestador tiene hasta 4 perfiles
+  perfiles  Perfil[]
+}
+
+model Perfil {
+  id             Int      @id @default(autoincrement())
+  prestadorId    Int
+  prestador      Prestador @relation(fields: [prestadorId], references: [id])
+  
+  nombreEntidad  String   // Nombre de fantasía o de la empresa [cite: 334]
+  tipoPerfil     String   // "Profesional", "Productora", etc.
+  
+  // Datos básicos y multimedia
+  imagenPerfil   String?  // URL de la foto (preparado para la fase de imágenes) [cite: 334]
+  bio            String?  // Experiencia laboral (800 caracteres) [cite: 334]
+  reel           String?  // Link a YouTube/Vimeo [cite: 334]
+  
+  // Arrays (Postgres permite guardar listas de strings nativamente)
+  idiomas        String[] 
+  areasDesempeno String[] 
+  
+  habilitado     Boolean  @default(false) // Requiere aprobación del admin [cite: 136]
+}
+
+model Contratante {
+  id        Int     @id @default(autoincrement())
+  usuarioId Int     @unique
+  usuario   Usuario @relation(fields: [usuarioId], references: [id])
+  
+  nombre    String
+  pais      String  // 
+  telefono  String? // 
+  idiomas   String[]
+}
+
+model Locacion {
+  id          Int      @id @default(autoincrement())
+  
+  // Datos básicos 
+  nombre      String
+  ciudad      String
+  descripcion String?  // Texto largo
+  direccion   String?
+  
+  // Coordenadas Geográficas (Usamos Float para precisión en mapas) 
+  latitud     Float
+  longitud    Float
+  
+  // Clasificación
+  jurisdiccion String?  // "Estatal" o "Privado" 
+  categorias   String[] // Ej: ["Montaña", "Museo", "Interior"] 
+  
+  // Multimedia
+  imagenes     String[] // Array de URLs de las fotos 
+  sitioWeb     String?  // 
+  
+  // Estado de aprobación (El admin debe habilitarla) [cite: 153]
+  estado       Estado   @default(PENDIENTE)
+  
+  // Relación: Quién subió la locación (puede ser Admin o Prestador) [cite: 170]
+  creadoPorId  Int
+  creadoPor    Usuario  @relation(fields: [creadoPorId], references: [id])
+  
+  createdAt    DateTime @default(now())
+}
